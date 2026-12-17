@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CooperTrace</title>
+<meta name="description" content="CooperTrace: Cooperative Multi-Modal End-to-End Motion Prediction via V2X Communication (ICLR 2027).">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #15181d; --muted: #5b6470; --line: #e3e6ea;
+    --panel: #f5f6f8; --accent: #1f6feb; --gain: #c97a06; --miss: #c23b4d;
+    --btn-bg: #15181d; --btn-fg: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1116; --fg: #e8ebef; --muted: #9aa4b1; --line: #262c35;
+      --panel: #161b22; --accent: #6ea8ff; --gain: #f0a63a; --miss: #ef7a8a;
+      --btn-bg: #e8ebef; --btn-fg: #0e1116;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 64px 0 28px; text-align: center; }
+  .venue {
+    display: inline-block; font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 3px 12px;
+  }
+  h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.15; margin: 18px 0 6px; letter-spacing: -.01em; }
+  h1 small { display: block; font-size: .5em; font-weight: 500; color: var(--muted); margin-top: 10px; letter-spacing: 0; }
+  .authors { margin: 22px 0 4px; font-size: 18px; }
+  .authors span { white-space: nowrap; margin: 0 8px; }
+  .affil { color: var(--muted); font-size: 15px; }
+  .links { margin: 26px 0 0; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .btn {
+    display: inline-block; padding: 9px 18px; border-radius: 999px; text-decoration: none;
+    background: var(--btn-bg); color: var(--btn-fg); font-size: 15px; font-weight: 600;
+  }
+  .btn.soon { background: transparent; color: var(--muted); border: 1px dashed var(--line); cursor: default; }
+  section { padding: 34px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 24px; margin: 0 0 14px; }
+  p { margin: 0 0 14px; }
+  .lead { font-size: 18px; }
+  figure { margin: 0; }
+  figure img, figure video { width: 100%; height: auto; display: block; border-radius: 10px; background: #fff; }
+  figcaption { color: var(--muted); font-size: 14.5px; margin-top: 10px; }
+  .hero { padding: 8px 0 34px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 6px 0 0; }
+  .stat { background: var(--panel); border-radius: 12px; padding: 18px 16px; }
+  .stat b { display: block; font-size: 30px; line-height: 1.1; letter-spacing: -.01em; }
+  .stat span { color: var(--muted); font-size: 14.5px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  thead th { color: var(--muted); font-weight: 600; font-size: 13.5px; }
+  tr.ours td { font-weight: 650; }
+  tr.ours td:nth-child(2) { color: var(--accent); }
+  tbody tr.sep td { border-top: 2px solid var(--line); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14.5px; color: var(--muted); margin-top: 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: baseline; }
+  pre {
+    background: var(--panel); border-radius: 10px; padding: 16px; overflow-x: auto;
+    font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin: 0;
+  }
+  footer { padding: 28px 0 56px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); text-align: center; }
+  a { color: var(--accent); }
+  @media (max-width: 640px) {
+    .stats { grid-template-columns: 1fr; }
+    header { padding-top: 40px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <span class="venue">ICLR 2027</span>
+  <h1>CooperTrace
+    <small>Cooperative Multi-Modal End-to-End Motion Prediction via V2X Communication</small>
+  </h1>
+  <div class="authors">
+    <span>Bo Wu</span><span>Dylan Wong</span><span>Jerry Li</span><span>Jiachen Li</span><span>Hang Qiu</span>
+  </div>
+  <div class="affil">University of California, Riverside</div>
+  <div class="links">
+    <!-- Replace the three placeholders when the links exist. -->
+    <span class="btn soon">Paper (coming soon)</span>
+    <span class="btn soon">Code (coming soon)</span>
+    <a class="btn" href="https://cisl.ucr.edu/cooperscene">CooperScene dataset</a>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="hero">
+    <figure>
+      <!-- Teaser: swap this image for static/videos/teaser.mp4 once the video is rendered.
+      <video src="static/videos/teaser.mp4" autoplay muted loop playsinline></video> -->
+      <img src="static/images/qual_cooperscene.png" alt="Forecasts of a single vehicle, CMP, UniV2X and CooperTrace on a CooperScene intersection.">
+      <figcaption>A CooperScene intersection. The count in each panel is the number of vehicles that receive a forecast over the number of eligible vehicles.</figcaption>
+    </figure>
+  </div>
+
+  <section>
+    <h2>Overview</h2>
+    <p class="lead">CooperTrace detects, tracks and forecasts surrounding vehicles from the LiDAR and cameras of several connected vehicles inside one differentiable graph.</p>
+    <p>Each agent encodes its own sensors into a bird's-eye-view feature. Partner features are warped into the ego frame and fused by cross-agent attention. Detection queries are carried across frames as track queries, and the motion head forecasts six trajectories over five seconds from the track query, the history produced by the tracker, the fused feature and lane tokens. The camera branch uses LiDAR only as depth supervision during training, so it keeps working when LiDAR degrades.</p>
+    <figure>
+      <img src="static/images/overview.png" alt="CooperTrace architecture: per-agent BEV encoders, cross-agent fusion, detection head, query-propagation tracker and motion head.">
+    </figure>
+  </section>
+
+  <section>
+    <h2>Results</h2>
+    <div class="stats">
+      <div class="stat"><b>0.72 vs 0.22</b><span>forecasting coverage on CooperScene, CooperTrace vs CMP</span></div>
+      <div class="stat"><b>−25% / −46%</b><span>minADE@5s vs CMP on OPV2V and V2X-Seq</span></div>
+      <div class="stat"><b>18 MB → 13.5 KB</b><span>per partner per frame, for 1.5 mAP<sub>BEV</sub> points</span></div>
+    </div>
+    <p style="margin-top:22px">All methods are scored by one scorer. Displacement errors are computed on the agents that each method covers. Coverage is the fraction of eligible agents that receive a forecast, and EPA additionally penalizes false tracks.</p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Dataset</th><th>Method</th><th>minADE@5s (m) ↓</th><th>minFDE@5s (m) ↓</th><th>Coverage ↑</th><th>EPA ↑</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>OPV2V</td><td>CMP</td><td>1.833</td><td>3.982</td><td>0.711</td><td>0.265</td></tr>
+          <tr><td></td><td>UniV2X</td><td>3.562</td><td>5.897</td><td>0.453</td><td>−0.165</td></tr>
+          <tr class="ours"><td></td><td>CooperTrace</td><td>1.374</td><td>3.261</td><td>0.893</td><td>0.441</td></tr>
+          <tr class="sep"><td>CooperScene</td><td>CMP</td><td>0.757</td><td>1.424</td><td>0.219</td><td>0.185</td></tr>
+          <tr><td></td><td>UniV2X</td><td>2.656</td><td>4.695</td><td>0.143</td><td>−0.050</td></tr>
+          <tr class="ours"><td></td><td>CooperTrace</td><td>0.924</td><td>1.807</td><td>0.723</td><td>0.490</td></tr>
+          <tr class="sep"><td>V2X-Seq</td><td>CMP</td><td>1.875</td><td>4.308</td><td>0.222</td><td>0.131</td></tr>
+          <tr><td></td><td>UniV2X</td><td>3.047</td><td>5.496</td><td>0.318</td><td>−0.033</td></tr>
+          <tr class="ours"><td></td><td>CooperTrace</td><td>1.019</td><td>1.873</td><td>0.803</td><td>0.480</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Qualitative comparison</h2>
+    <figure>
+      <img src="static/images/qual_opv2v.png" alt="Forecasts of a single vehicle, CMP, UniV2X and CooperTrace on an OPV2V curve.">
+      <figcaption>An OPV2V curve. CooperTrace forecasts all 18 eligible vehicles along the bend.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Robustness to LiDAR degradation</h2>
+    <p>With every LiDAR reduced to one beam in eight, the cooperative LiDAR-only model forecasts 32.7% of the eligible vehicles on OPV2V. Adding the cameras raises this to 63.1%.</p>
+    <figure>
+      <img src="static/images/qual_degraded.png" alt="Single-agent LiDAR, cooperative LiDAR and cooperative LiDAR plus camera under LiDAR beam reduction.">
+      <figcaption>The same OPV2V scene under LiDAR beam reduction, for the single-agent LiDAR model, the cooperative LiDAR model and the cooperative LiDAR + camera model.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Citation</h2>
+<pre>@inproceedings{wu2027coopertrace,
+  title     = {CooperTrace: Cooperative Multi-Modal End-to-End Motion Prediction via V2X Communication},
+  author    = {Wu, Bo and Wong, Dylan and Li, Jerry and Li, Jiachen and Qiu, Hang},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2027}
+}</pre>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  University of California, Riverside
+</footer>
+
+</body>
+</html>
