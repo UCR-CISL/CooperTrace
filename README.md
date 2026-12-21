@@ -7,7 +7,7 @@ University of California, Riverside
 
 ICLR 2027
 
-Paper (coming soon) | [Project page](https://cisl.ucr.edu/CooperTrace/) | [Model zoo](https://huggingface.co/cisl-hf/CooperTrace)
+[arXiv]() | [Project page](https://cisl.ucr.edu/CooperTrace/) | [Model zoo](https://huggingface.co/cisl-hf/CooperTrace)
 
 ![Overview](docs/static/images/overview.png)
 
