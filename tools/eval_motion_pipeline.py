@@ -164,7 +164,7 @@ def main():
                          'model is still built and loaded WITH its map '
                          'modules, only the input is nulled. Use this for a '
                          'map ablation, NOT map_labels_path=None — '
-                         'BEVFusionAssocTrack derives motion.use_map from '
+                         'the model derives motion.use_map from '
                          'that path, so nulling it builds a different '
                          'architecture and the measured gap would include '
                          'construction differences.')

@@ -234,7 +234,7 @@ class OPV2VMotionDataset(OPV2VCoopDataset):
         if self.queue_length <= 1 or self.test_mode:
             return super().prepare_data(idx)
 
-        from projects.UniAD.uniad.data_preprocessor import TemporalQueue
+        from projects.CooperTrace.coopertrace.data_preprocessor import TemporalQueue
 
         indices = self._get_queue_indices(idx)
 

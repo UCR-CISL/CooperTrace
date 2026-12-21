@@ -20,16 +20,17 @@ BEV and lane tokens.
 
 ## Results
 
-Cooperative motion prediction under the unified protocol (Table 2 of the paper).
+Cooperative motion prediction under the unified protocol (Table 2 of the paper) on OPV2V, V2X-Seq and
+[CooperScene](https://cisl.ucr.edu/CooperScene), our real-world cooperative driving dataset.
 
 | Dataset | Method | minADE@5s (m) ↓ | minFDE@5s (m) ↓ | Coverage ↑ | EPA ↑ |
 |---|---|---|---|---|---|
 | OPV2V | CMP | 1.833 | 3.982 | 0.711 | 0.265 |
 | OPV2V | UniV2X | 3.562 | 5.897 | 0.453 | −0.165 |
 | OPV2V | **CooperTrace** | **1.374** | **3.261** | **0.893** | **0.441** |
-| CooperScene | CMP | 0.757 | 1.424 | 0.219 | 0.185 |
-| CooperScene | UniV2X | 2.656 | 4.695 | 0.143 | −0.050 |
-| CooperScene | **CooperTrace** | 0.924 | 1.807 | **0.723** | **0.490** |
+| [CooperScene](https://cisl.ucr.edu/CooperScene) | CMP | 0.757 | 1.424 | 0.219 | 0.185 |
+| [CooperScene](https://cisl.ucr.edu/CooperScene) | UniV2X | 2.656 | 4.695 | 0.143 | −0.050 |
+| [CooperScene](https://cisl.ucr.edu/CooperScene) | **CooperTrace** | 0.924 | 1.807 | **0.723** | **0.490** |
 | V2X-Seq | CMP | 1.875 | 4.308 | 0.222 | 0.131 |
 | V2X-Seq | UniV2X | 3.047 | 5.496 | 0.318 | −0.033 |
 | V2X-Seq | **CooperTrace** | **1.019** | **1.873** | **0.803** | **0.480** |
@@ -79,23 +80,27 @@ data/
 
 The info files and lane labels of the test splits are in the model zoo under `eval_files/`.
 
+CooperScene is available from its [project page](https://cisl.ucr.edu/CooperScene). Its benchmark code is at
+[UCR-CISL/CooperScene](https://github.com/UCR-CISL/CooperScene).
+
 ## Model zoo
 
 All checkpoints are on [Hugging Face](https://huggingface.co/cisl-hf/CooperTrace).
 
 | Dataset | Config | Checkpoint | minADE@5s ↓ | minFDE@5s ↓ | Coverage ↑ | EPA ↑ |
 |---|---|---|---|---|---|---|
-| OPV2V | [coopertrace_opv2v.py](projects/AssocTrack/configs/coopertrace_opv2v.py) | [coopertrace_opv2v.pth](https://huggingface.co/cisl-hf/CooperTrace/blob/main/coopertrace_opv2v/coopertrace_opv2v.pth) | 1.374 | 3.261 | 0.893 | 0.441 |
-| CooperScene | [coopertrace_cooperscene.py](projects/AssocTrack/configs/coopertrace_cooperscene.py) | [coopertrace_cooperscene.pth](https://huggingface.co/cisl-hf/CooperTrace/blob/main/coopertrace_cooperscene/coopertrace_cooperscene.pth) | 0.924 | 1.807 | 0.723 | 0.490 |
-| V2X-Seq | [coopertrace_v2xseq.py](projects/AssocTrack/configs/coopertrace_v2xseq.py) | [coopertrace_v2xseq.pth](https://huggingface.co/cisl-hf/CooperTrace/blob/main/coopertrace_v2xseq/coopertrace_v2xseq.pth) | 1.019 | 1.873 | 0.803 | 0.480 |
+| OPV2V | [coopertrace_opv2v.py](projects/CooperTrace/configs/coopertrace_opv2v.py) | [coopertrace_opv2v.pth](https://huggingface.co/cisl-hf/CooperTrace/blob/main/coopertrace_opv2v/coopertrace_opv2v.pth) | 1.374 | 3.261 | 0.893 | 0.441 |
+| [CooperScene](https://cisl.ucr.edu/CooperScene) | [coopertrace_cooperscene.py](projects/CooperTrace/configs/coopertrace_cooperscene.py) | [coopertrace_cooperscene.pth](https://huggingface.co/cisl-hf/CooperTrace/blob/main/coopertrace_cooperscene/coopertrace_cooperscene.pth) | 0.924 | 1.807 | 0.723 | 0.490 |
+| V2X-Seq | [coopertrace_v2xseq.py](projects/CooperTrace/configs/coopertrace_v2xseq.py) | [coopertrace_v2xseq.pth](https://huggingface.co/cisl-hf/CooperTrace/blob/main/coopertrace_v2xseq/coopertrace_v2xseq.pth) | 1.019 | 1.873 | 0.803 | 0.480 |
 
 ```bash
-huggingface-cli download cisl-hf/CooperTrace --include "coopertrace_*/*" --local-dir checkpoints
+hf download cisl-hf/CooperTrace --include "config.json" "coopertrace_*/*" --local-dir checkpoints
 ```
 
 The model zoo also holds the intermediate models of each training stage (`training_chain/`), the
 detectors, the ablation models and the retrained baselines. Its `TABLE_MAP.md` lists the checkpoint
-behind every row of every table in the paper.
+behind every row of every table in the paper. The CooperScene detectors are in the
+[CooperScene model zoo](https://huggingface.co/cisl-hf/CooperScene).
 
 ## Evaluation
 
@@ -112,14 +117,15 @@ switches for sensor corruption, communication delay and bandwidth limits (`--hel
 Training has four steps per dataset. Every step starts from the checkpoint of the previous one,
 and all of them are in the model zoo under `training_chain/<dataset>/`.
 
-| Step | Trains | OPV2V config |
+| Step | Trains | Config |
 |---|---|---|
-| Detector | cooperative BEVFusion, LiDAR + camera | `projects/BEVFusion/configs/bevfusion_coop_lidarcam_opv2v_range140_zf_indepcam.py` |
-| Stage 1 | tracker on the frozen detector | `projects/AssocTrack/configs/assoctrack_range140_q4_motr_coop_lc_stage1_indepcam.py` |
-| Stage 2 | motion head on frozen perception | `projects/AssocTrack/configs/assoctrack_range140_q4_motr_coop_lc_stage2_map_indepcam.py` |
-| Stage 3 | everything jointly | `projects/AssocTrack/configs/assoctrack_range140_q4_motr_coop_lc_stage3_map_reale2e.py` |
+| Detector | cooperative BEVFusion, LiDAR + camera | `detector_coop_lidarcam.py` |
+| Stage 1 | tracker on the frozen detector | `stage1_tracker.py` |
+| Stage 2 | motion head on frozen perception | `stage2_motion.py` |
+| Stage 3 | everything jointly | `stage3_joint.py` |
 
-The CooperScene configs carry `cs72` in their names and the V2X-Seq configs `v2xseq`.
+The configs are in `projects/CooperTrace/configs/<dataset>/`, with `<dataset>` one of `opv2v`, `cooperscene`, `v2xseq`.
+The other files of these folders are the configs they inherit from.
 
 ```bash
 python tools/train.py <config>                      # one GPU
@@ -133,15 +139,12 @@ python tools/eval_motion_pipeline.py --cfg <stage-2 config> --ckpt <stage-1 chec
     --test-pkl <training info file> --hist-source tracker --dump-hist-rich <history cache>
 ```
 
-## Code overview
+## CooperScene
 
-| Path | Content |
-|---|---|
-| `projects/BEVFusion/bevfusion/coop_bevfusion.py` | Cooperative detector. Per-agent BEV features are fused by cross-agent attention (`swap_fusion.py`) and the detection head runs on the fused BEV. In the released models partners contribute LiDAR and the camera branch uses the ego images. Also simulates the communication channel. |
-| `projects/AssocTrack/assoctrack/motr_track.py` | The full model: detection queries, track queries carried across frames, and the call of the motion head on every live track. |
-| `projects/AssocTrack/assoctrack/motion_model.py` | Motion head: K = 6 trajectories over 5 s from the track query, the tracker-generated history, the fused BEV and lane tokens. |
-| `mmdet3d/datasets/opv2v_*.py`, `cooperscene_*.py` | Datasets at three levels: single vehicle, cooperative, and motion. V2X-Seq uses the OPV2V classes after conversion. |
-| `tools/eval_motion_pipeline.py` | Evaluation under the unified protocol. |
+CooperTrace is developed together with [CooperScene](https://cisl.ucr.edu/CooperScene), a real-world, multi-agent, multi-modal
+cooperative autonomy dataset with C-V2X communication characterization, recorded with three connected
+vehicles and one roadside unit.
+[Project page](https://cisl.ucr.edu/CooperScene) | [Code and benchmark](https://github.com/UCR-CISL/CooperScene) | [Model zoo](https://huggingface.co/cisl-hf/CooperScene)
 
 ## License
 
