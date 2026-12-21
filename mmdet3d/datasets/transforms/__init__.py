@@ -3,7 +3,7 @@ from .dbsampler import DataBaseSampler
 from .formating import Pack3DDetInputs
 from .loading import (LidarDet3DInferencerLoader, LoadAnnotations3D,
                       LoadImageFromFileMono3D, LoadMultiViewImageFromFiles,
-                      LoadPointsFromDict, LoadPointsFromFile,
+                      LoadPointsFromDict, LoadPointsFromFile, LoadPointsFromPCD,
                       LoadPointsFromMultiSweeps, MonoDet3DInferencerLoader,
                       MultiModalityDet3DInferencerLoader, NormalizePointsColor,
                       PointSegClassMapping)
@@ -23,6 +23,7 @@ __all__ = [
     'ObjectSample', 'RandomFlip3D', 'ObjectNoise', 'GlobalRotScaleTrans',
     'PointShuffle', 'ObjectRangeFilter', 'PointsRangeFilter',
     'Pack3DDetInputs', 'LoadMultiViewImageFromFiles', 'LoadPointsFromFile',
+    'LoadPointsFromPCD',
     'DataBaseSampler', 'NormalizePointsColor', 'LoadAnnotations3D',
     'IndoorPointSample', 'PointSample', 'PointSegClassMapping',
     'MultiScaleFlipAug3D', 'LoadPointsFromMultiSweeps',

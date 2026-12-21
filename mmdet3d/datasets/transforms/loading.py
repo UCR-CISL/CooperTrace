@@ -644,7 +644,9 @@ class LoadPointsFromFile(BaseTransform):
         """
         pts_file_path = results['lidar_points']['lidar_path']
         points = self._load_points(pts_file_path)
-        points = points.reshape(-1, self.load_dim)
+        # drop a trailing incomplete point, if any, before reshaping
+        valid_len = (points.size // self.load_dim) * self.load_dim
+        points = points[:valid_len].reshape(-1, self.load_dim)
         points = points[:, self.use_dim]
         if self.norm_intensity:
             assert len(self.use_dim) >= 4, \
@@ -743,6 +745,99 @@ class LoadPointsFromDict(LoadPointsFromFile):
             points, points_dim=points.shape[-1], attribute_dims=attribute_dims)
         results['points'] = points
         return results
+
+
+@TRANSFORMS.register_module()
+class LoadPointsFromPCD(LoadPointsFromFile):
+    """Load Points From PCD file (Open3D format).
+
+    This is used for datasets like OPV2V that store point clouds in .pcd format.
+
+    Required Keys:
+
+    - lidar_points (dict)
+
+        - lidar_path (str): Path to .pcd file
+
+    Added Keys:
+
+    - points (np.float32)
+
+    Args:
+        coord_type (str): The type of coordinates of points cloud.
+            Available options includes:
+            - 'LIDAR': Points in LiDAR coordinates.
+            - 'DEPTH': Points in depth coordinates.
+            - 'CAMERA': Points in camera coordinates.
+        load_dim (int): The dimension of the loaded points. Defaults to 4.
+        use_dim (list[int] | int): Which dimensions of the points to use.
+            Defaults to [0, 1, 2, 3] for x, y, z, intensity.
+        backend_args (dict, optional): Arguments to instantiate the
+            corresponding backend. Defaults to None.
+    """
+
+    def __init__(self,
+                 coord_type: str = 'LIDAR',
+                 load_dim: int = 4,
+                 use_dim: Union[int, List[int]] = [0, 1, 2, 3],
+                 backend_args: Optional[dict] = None,
+                 **kwargs) -> None:
+        super().__init__(
+            coord_type=coord_type,
+            load_dim=load_dim,
+            use_dim=use_dim,
+            backend_args=backend_args,
+            **kwargs)
+
+    def _load_points(self, pts_filename: str) -> np.ndarray:
+        """Private function to load point clouds data from .pcd file.
+
+        Args:
+            pts_filename (str): Filename of point clouds data.
+
+        Returns:
+            np.ndarray: An array containing point clouds data.
+        """
+        try:
+            import open3d as o3d
+        except ImportError:
+            raise ImportError(
+                'Please install open3d to load .pcd files: pip install open3d')
+
+        # Read PCD file
+        pcd = o3d.io.read_point_cloud(pts_filename)
+        points = np.asarray(pcd.points, dtype=np.float32)  # (N, 3)
+
+        # Handle intensity/color
+        if pcd.colors is not None and len(pcd.colors) > 0:
+            # Use grayscale of colors as intensity
+            colors = np.asarray(pcd.colors, dtype=np.float32)
+            intensity = (colors[:, 0] * 0.299 +
+                        colors[:, 1] * 0.587 +
+                        colors[:, 2] * 0.114).reshape(-1, 1)
+        else:
+            # No intensity available, use ones
+            intensity = np.ones((points.shape[0], 1), dtype=np.float32)
+
+        # Combine [x, y, z, intensity]
+        points = np.hstack([points, intensity])
+
+        # Pad to load_dim if needed
+        if points.shape[1] < self.load_dim:
+            padding = np.zeros(
+                (points.shape[0], self.load_dim - points.shape[1]),
+                dtype=np.float32)
+            points = np.hstack([points, padding])
+
+        return points.flatten()
+
+    def __repr__(self) -> str:
+        """str: Return a string that describes the module."""
+        repr_str = self.__class__.__name__ + '('
+        repr_str += f'coord_type={self.coord_type}, '
+        repr_str += f'load_dim={self.load_dim}, '
+        repr_str += f'use_dim={self.use_dim})'
+        return repr_str
 
 
 @TRANSFORMS.register_module()

@@ -3,9 +3,11 @@ from typing import Tuple
 
 import torch
 from torch import nn
+from torch.nn import functional as F
 
 from mmdet3d.registry import MODELS
 from .ops import bev_pool
+from .reliability import depth_softmax_entropy
 
 
 def gen_dx_bx(xbound, ybound, zbound):
@@ -42,7 +44,8 @@ class BaseViewTransform(nn.Module):
         dx, bx, nx = gen_dx_bx(self.xbound, self.ybound, self.zbound)
         self.dx = nn.Parameter(dx, requires_grad=False)
         self.bx = nn.Parameter(bx, requires_grad=False)
-        self.nx = nn.Parameter(nx, requires_grad=False)
+        # a buffer (same state_dict key): mmengine's init_weights fails on integer parameters
+        self.register_buffer('nx', nx)
 
         self.C = out_channels
         self.frustum = self.create_frustum()
@@ -241,6 +244,9 @@ class LSSTransform(BaseViewTransform):
 
         x = self.depthnet(x)
         depth = x[:, :self.D].softmax(dim=1)
+        # for a reliability-aware fuser (flag set by BEVFusion): keep the depth entropy per sample
+        if getattr(self, 'expose_depth_entropy', False):
+            self.last_depth_entropy = depth_softmax_entropy(depth, B)
         x = depth.unsqueeze(1) * x[:, self.D:(self.D + self.C)].unsqueeze(2)
 
         x = x.view(B, N, self.C, self.D, fH, fW)
@@ -250,6 +256,105 @@ class LSSTransform(BaseViewTransform):
     def forward(self, *args, **kwargs):
         x = super().forward(*args, **kwargs)
         x = self.downsample(x)
+        return x
+
+
+@MODELS.register_module()
+class DepthSupLSSTransform(LSSTransform):
+    """LSSTransform whose depth distribution is supervised with LiDAR depth during training (as in BEVDepth).
+
+    The depth logits are predicted from the image features alone. In training mode, when `points` are passed,
+    `forward` computes a cross-entropy loss between them and the depth bin of the LiDAR points projected into
+    each feature cell (cells without a point are ignored) and leaves it, weighted, in `last_depth_loss` for the
+    detector to add to its losses. Inference needs no LiDAR. Args: depth_loss_weight (float): loss weight.
+    """
+
+    def __init__(self, *args, depth_loss_weight: float = 3.0, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.depth_loss_weight = depth_loss_weight
+        self.last_depth_loss = None  # weighted depth loss of the last forward pass, or None
+        self._last_logits = None  # depth logits (B * N, D, fH, fW) of the forward pass in progress
+
+    def get_cam_feats(self, x):
+        """Lift image features x (B, N, C, fH, fW) to (B, N, D, fH, fW, C_out) and keep the depth logits.
+
+        N is the number of cameras and D the number of depth bins."""
+        B, N, C, fH, fW = x.shape
+        x = x.view(B * N, C, fH, fW)
+        x = self.depthnet(x)
+        self._last_logits = x[:, :self.D]
+        depth = self._last_logits.softmax(dim=1)
+        # for a reliability-aware fuser (flag set by BEVFusion): keep the depth entropy per sample
+        if getattr(self, 'expose_depth_entropy', False):
+            self.last_depth_entropy = depth_softmax_entropy(depth, B)
+        x = depth.unsqueeze(1) * x[:, self.D:(self.D + self.C)].unsqueeze(2)
+        x = x.view(B, N, self.C, self.D, fH, fW)
+        x = x.permute(0, 1, 3, 4, 5, 2)
+        return x
+
+    def _depth_target(self, points, lidar2image, img_aug_matrix,
+                      lidar_aug_matrix, device):
+        """Depth-bin target (B * N, fH, fW), int64, per camera and feature cell; -100 where no LiDAR point falls.
+
+        points: B clouds (P, 3+) in the augmented LiDAR frame. They are mapped back with lidar_aug_matrix (B, 4, 4),
+        projected with lidar2image (B, N, 4, 4) and moved to input-image pixels with img_aug_matrix (B, N, 4, 4)."""
+        B = len(points)
+        N = lidar2image.shape[1]
+        fH, fW = self.feature_size
+        ds_h = self.image_size[0] / fH  # image pixels per feature cell
+        ds_w = self.image_size[1] / fW
+        target = torch.full((B * N, fH, fW), -100, dtype=torch.long,
+                            device=device)
+        for b in range(B):
+            cur = points[b][:, :3].to(device).float()
+            cur = cur - lidar_aug_matrix[b, :3, 3]
+            cur = torch.inverse(lidar_aug_matrix[b, :3, :3]).matmul(
+                cur.transpose(1, 0))
+            cur = lidar2image[b, :, :3, :3].matmul(cur)
+            cur = cur + lidar2image[b, :, :3, 3].reshape(-1, 3, 1)
+            dist = cur[:, 2, :].clone()  # (N, P) depth along the optical axis of each camera
+            cur[:, 2, :] = torch.clamp(cur[:, 2, :], 1e-5, 1e5)
+            cur[:, :2, :] = cur[:, :2, :] / cur[:, 2:3, :]
+            cur = img_aug_matrix[b, :, :3, :3].matmul(cur)
+            cur = cur + img_aug_matrix[b, :, :3, 3].reshape(-1, 3, 1)
+            uv = cur[:, :2, :].transpose(1, 2)  # (N, P, 2) pixel (x, y)
+            for c in range(N):
+                x_img, y_img, d = uv[c, :, 0], uv[c, :, 1], dist[c]
+                keep = ((d > self.dbound[0]) & (d < self.dbound[1])
+                        & (x_img >= 0) & (x_img < self.image_size[1])
+                        & (y_img >= 0) & (y_img < self.image_size[0]))
+                if not keep.any():
+                    continue
+                fx = (x_img[keep] / ds_w).long().clamp(0, fW - 1)
+                fy = (y_img[keep] / ds_h).long().clamp(0, fH - 1)
+                dk = d[keep]
+                # sort far to near so that the nearest point of a cell is written last
+                order = torch.argsort(dk, descending=True)
+                fx, fy, dk = fx[order], fy[order], dk[order]
+                # depth-bin index: D bins of width dbound[2] starting at dbound[0]
+                binidx = ((dk - self.dbound[0]) /
+                          self.dbound[2]).long().clamp(0, self.D - 1)
+                target[b * N + c, fy, fx] = binidx
+        return target
+
+    def forward(self, img, points, lidar2image, camera_intrinsics,
+                camera2lidar, img_aug_matrix, lidar_aug_matrix, metas,
+                **kwargs):
+        """Camera BEV feature as in LSSTransform; in training mode with `points`, also sets `last_depth_loss`."""
+        x = super().forward(img, points, lidar2image, camera_intrinsics,
+                            camera2lidar, img_aug_matrix, lidar_aug_matrix,
+                            metas, **kwargs)
+        self.last_depth_loss = None
+        if self.training and points is not None and self._last_logits \
+                is not None:
+            target = self._depth_target(points, lidar2image, img_aug_matrix,
+                                        lidar_aug_matrix,
+                                        self._last_logits.device)
+            if (target >= 0).any():
+                self.last_depth_loss = self.depth_loss_weight * \
+                    F.cross_entropy(self._last_logits, target,
+                                    ignore_index=-100)
+        self._last_logits = None
         return x
 
 
@@ -414,6 +519,9 @@ class DepthLSSTransform(BaseDepthTransform):
         x = self.depthnet(x)
 
         depth = x[:, :self.D].softmax(dim=1)
+        # for a reliability-aware fuser (flag set by BEVFusion): keep the depth entropy per sample
+        if getattr(self, 'expose_depth_entropy', False):
+            self.last_depth_entropy = depth_softmax_entropy(depth, B)
         x = depth.unsqueeze(1) * x[:, self.D:(self.D + self.C)].unsqueeze(2)
 
         x = x.view(B, N, self.C, self.D, fH, fW)

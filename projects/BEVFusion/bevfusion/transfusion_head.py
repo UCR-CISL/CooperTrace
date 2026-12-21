@@ -16,7 +16,7 @@ from torch import nn
 from mmdet3d.models import circle_nms, draw_heatmap_gaussian, gaussian_radius
 from mmdet3d.models.dense_heads.centerpoint_head import SeparateHead
 from mmdet3d.models.layers import nms_bev
-from mmdet3d.registry import MODELS
+from mmdet3d.registry import MODELS, TASK_UTILS
 from mmdet3d.structures import xywhr2xyxyr
 
 
@@ -40,6 +40,27 @@ class ConvFuser(nn.Sequential):
 
     def forward(self, inputs: List[torch.Tensor]) -> torch.Tensor:
         return super().forward(torch.cat(inputs, dim=1))
+
+
+@MODELS.register_module()
+class ZeroInitFuser(nn.Module):
+    """Residual camera-LiDAR fuser: out = pts + Conv3x3(cat[img, pts]).
+
+    The convolution is zero-initialized and there is no normalization, so the
+    output equals the LiDAR feature at the start of training and the camera
+    branch is added on top of a LiDAR-only model.
+    """
+
+    def __init__(self, in_channels: List[int], out_channels: int) -> None:
+        super().__init__()
+        assert in_channels[-1] == out_channels, \
+            'residual path needs pts channels == out_channels'
+        self.conv = nn.Conv2d(sum(in_channels), out_channels, 3, padding=1)
+        nn.init.zeros_(self.conv.weight)
+        nn.init.zeros_(self.conv.bias)
+
+    def forward(self, inputs: List[torch.Tensor]) -> torch.Tensor:
+        return inputs[-1] + self.conv(torch.cat(inputs, dim=1))
 
 
 @MODELS.register_module()
@@ -93,7 +114,7 @@ class TransFusionHead(nn.Module):
         self.loss_bbox = MODELS.build(loss_bbox)
         self.loss_heatmap = MODELS.build(loss_heatmap)
 
-        self.bbox_coder = build_bbox_coder(bbox_coder)
+        self.bbox_coder = TASK_UTILS.build(bbox_coder)
         self.sampling = False
 
         # a shared convolution
@@ -192,14 +213,14 @@ class TransFusionHead(nn.Module):
             return
 
         if self.sampling:
-            self.bbox_sampler = build_sampler(self.train_cfg.sampler)
+            self.bbox_sampler = TASK_UTILS.build(self.train_cfg.sampler)
         else:
             self.bbox_sampler = PseudoSampler()
         if isinstance(self.train_cfg.assigner, dict):
-            self.bbox_assigner = build_assigner(self.train_cfg.assigner)
+            self.bbox_assigner = TASK_UTILS.build(self.train_cfg.assigner)
         elif isinstance(self.train_cfg.assigner, list):
             self.bbox_assigner = [
-                build_assigner(res) for res in self.train_cfg.assigner
+                TASK_UTILS.build(res) for res in self.train_cfg.assigner
             ]
 
     def forward_single(self, inputs, metas):
@@ -294,6 +315,16 @@ class TransFusionHead(nn.Module):
 
             # for next level positional embedding
             query_pos = res_layer['center'].detach().clone().permute(0, 2, 1)
+
+        # Kept for the tracker: query features of the last decoder layer
+        # [B, C, num_proposals]. Not detached, so the tracking and forecasting
+        # losses reach the detector when it is trained.
+        self.last_query_feat = query_feat
+        # Flattened BEV feature [B, C, H*W] with its positions [B, H*W, 2], and
+        # the query positions [B, P, 2]: track queries attend to this map.
+        self.last_bev_kv = fusion_feat_flatten
+        self.last_bev_pos = bev_pos
+        self.last_query_pos = query_pos
 
         ret_dicts[0]['query_heatmap_score'] = heatmap.gather(
             index=top_proposals_index[:,
@@ -700,8 +731,11 @@ class TransFusionHead(nn.Module):
         voxel_size = torch.tensor(self.train_cfg['voxel_size'])
         feature_map_size = (grid_size[:2] // self.train_cfg['out_size_factor']
                             )  # [x_len, y_len]
-        heatmap = gt_bboxes_3d.new_zeros(self.num_classes, feature_map_size[1],
-                                         feature_map_size[0])
+        # BEV feature maps are laid out (x, y) and the gaussian below is drawn
+        # at (row=x, col=y), so the target is allocated (x_size, y_size). On a
+        # square grid the order does not matter; on a rectangular one it does.
+        heatmap = gt_bboxes_3d.new_zeros(self.num_classes, feature_map_size[0],
+                                         feature_map_size[1])
         for idx in range(len(gt_bboxes_3d)):
             width = gt_bboxes_3d[idx][3]
             length = gt_bboxes_3d[idx][4]

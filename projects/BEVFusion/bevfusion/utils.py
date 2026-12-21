@@ -10,8 +10,10 @@ except ImportError:
 from mmengine.structures import InstanceData
 
 from mmdet3d.registry import TASK_UTILS
+from mmdet.registry import TASK_UTILS as MMDET_TASK_UTILS
 
 
+@MMDET_TASK_UTILS.register_module()
 @TASK_UTILS.register_module()
 class TransFusionBBoxCoder(BaseBBoxCoder):
 
@@ -148,6 +150,7 @@ class TransFusionBBoxCoder(BaseBBoxCoder):
         return predictions_dicts
 
 
+@MMDET_TASK_UTILS.register_module()
 @TASK_UTILS.register_module()
 class BBoxBEVL1Cost(object):
 
@@ -167,6 +170,7 @@ class BBoxBEVL1Cost(object):
         return reg_cost * self.weight
 
 
+@MMDET_TASK_UTILS.register_module()
 @TASK_UTILS.register_module()
 class IoU3DCost(object):
 
@@ -178,6 +182,7 @@ class IoU3DCost(object):
         return iou_cost * self.weight
 
 
+@MMDET_TASK_UTILS.register_module()
 @TASK_UTILS.register_module()
 class HeuristicAssigner3D(BaseAssigner):
 
@@ -245,6 +250,7 @@ class HeuristicAssigner3D(BaseAssigner):
             labels=assigned_gt_labels)
 
 
+@MMDET_TASK_UTILS.register_module()
 @TASK_UTILS.register_module()
 class HungarianAssigner3D(BaseAssigner):
 

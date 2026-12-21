@@ -133,6 +133,9 @@ class BEVLoadMultiViewImageFromFiles(LoadMultiViewImageFromFiles):
         filename, cam2img, lidar2cam, cam2lidar, lidar2img = [], [], [], [], []
         for _, cam_item in results['images'].items():
             filename.append(cam_item['img_path'])
+            dataset = results['dataset']
+            if dataset == 'kitti':
+                cam_item['lidar2cam'] = np.linalg.inv(results['images']['CAM0']['cam2img']) @ results['images']['CAM0']['lidar2img']
             lidar2cam.append(cam_item['lidar2cam'])
 
             lidar2cam_array = np.array(cam_item['lidar2cam']).astype(
@@ -146,8 +149,12 @@ class BEVLoadMultiViewImageFromFiles(LoadMultiViewImageFromFiles):
             cam2lidar.append(camera2lidar)
 
             cam2img_array = np.eye(4).astype(np.float32)
-            cam2img_array[:3, :3] = np.array(cam_item['cam2img']).astype(
-                np.float32)
+            if dataset == 'kitti':
+                cam2img_array[:3, :3] = np.array(cam_item['cam2img']).astype(
+                    np.float32)[:3, :3]
+            else:
+                cam2img_array[:3, :3] = np.array(cam_item['cam2img']).astype(
+                    np.float32)
             cam2img.append(cam2img_array)
             lidar2img.append(cam2img_array @ lidar2cam_array)
 

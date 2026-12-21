@@ -14,6 +14,7 @@ from mmdet3d.registry import MODELS
 from mmdet3d.structures import Det3DDataSample
 from mmdet3d.utils import OptConfigType, OptMultiConfig, OptSampleList
 from .ops import Voxelization
+from .reliability import build_reliability
 
 
 @MODELS.register_module()
@@ -33,16 +34,34 @@ class BEVFusion(Base3DDetector):
         bbox_head: Optional[dict] = None,
         init_cfg: OptMultiConfig = None,
         seg_head: Optional[dict] = None,
+        reliability_point_cloud_range: Optional[List[float]] = None,
+        reliability_cam_entropy: bool = True,
+        reliability_ref_count: float = 8.0,
+        freeze_trunk: bool = False,
         **kwargs,
     ) -> None:
-        voxelize_cfg = data_preprocessor.pop('voxelize_cfg')
+        """Options added to the upstream detector; the constructor also accepts None for every sub-module config.
+
+        freeze_trunk (bool): freeze the sub-modules built here except the detection head (no gradients, eval mode).
+        reliability_point_cloud_range, reliability_cam_entropy, reliability_ref_count: for a fuser that sets
+            `needs_reliability = True` (see reliability.py): BEV range for the point density, use of the
+            camera depth entropy, and the point count per cell that maps to a density of 1.
+        """
+        voxelize_cfg = data_preprocessor.pop('voxelize_cfg', None) if data_preprocessor is not None else None
+        if data_preprocessor is not None and isinstance(data_preprocessor, dict):
+            data_preprocessor = MODELS.build(data_preprocessor)
         super().__init__(
             data_preprocessor=data_preprocessor, init_cfg=init_cfg)
 
-        self.voxelize_reduce = voxelize_cfg.pop('voxelize_reduce')
-        self.pts_voxel_layer = Voxelization(**voxelize_cfg)
+        if voxelize_cfg is not None:
+            self.voxelize_reduce = voxelize_cfg.pop('voxelize_reduce', True)
+            self.pts_voxel_layer = Voxelization(**voxelize_cfg)
+        else:
+            self.voxelize_reduce = False
+            self.pts_voxel_layer = None
 
-        self.pts_voxel_encoder = MODELS.build(pts_voxel_encoder)
+        self.pts_voxel_encoder = MODELS.build(
+            pts_voxel_encoder) if pts_voxel_encoder is not None else None
 
         self.img_backbone = MODELS.build(
             img_backbone) if img_backbone is not None else None
@@ -50,17 +69,75 @@ class BEVFusion(Base3DDetector):
             img_neck) if img_neck is not None else None
         self.view_transform = MODELS.build(
             view_transform) if view_transform is not None else None
-        self.pts_middle_encoder = MODELS.build(pts_middle_encoder)
+        self.pts_middle_encoder = MODELS.build(
+            pts_middle_encoder) if pts_middle_encoder is not None else None
 
         self.fusion_layer = MODELS.build(
             fusion_layer) if fusion_layer is not None else None
 
-        self.pts_backbone = MODELS.build(pts_backbone)
-        self.pts_neck = MODELS.build(pts_neck)
+        self.pts_backbone = MODELS.build(
+            pts_backbone) if pts_backbone is not None else None
+        self.pts_neck = MODELS.build(
+            pts_neck) if pts_neck is not None else None
 
-        self.bbox_head = MODELS.build(bbox_head)
+        self.bbox_head = MODELS.build(
+            bbox_head) if bbox_head is not None else None
+
+        # reliability maps are passed to the fuser only if its class sets `needs_reliability = True`
+        self.fusion_needs_reliability = bool(
+            getattr(self.fusion_layer, 'needs_reliability', False))
+        self.reliability_pcr = None
+        self.reliability_ref_count = float(reliability_ref_count)
+        if self.fusion_needs_reliability:
+            # with a range, the point density per cell is computed in addition to the occupancy
+            self.reliability_pcr = reliability_point_cloud_range
+            if reliability_cam_entropy and self.view_transform is not None:
+                # make the view transform keep the entropy of its depth distribution
+                self.view_transform.expose_depth_entropy = True
+                self.view_transform.last_depth_entropy = None
 
         self.init_weights()
+
+        # freeze_trunk: no gradients for the trunk, eval mode (BatchNorm statistics stay fixed)
+        self.freeze_trunk = freeze_trunk
+        if self.freeze_trunk:
+            frozen_p = frozen_b = 0
+            names = []
+            for name, m in self._trunk_modules_named():
+                names.append(name)
+                m.eval()
+                for p in m.parameters():
+                    p.requires_grad_(False)
+                    frozen_p += 1
+                frozen_b += sum(1 for _ in m.buffers())
+            train_p = sum(1 for p in self.parameters() if p.requires_grad)
+            total_p = sum(1 for _ in self.parameters())
+            print(f'[BEVFusion] freeze_trunk=True: trunk = '
+                  f'{" + ".join(names)}; FROZEN {frozen_p} param tensors '
+                  f'+ {frozen_b} buffers (eval() -> BN running stats also '
+                  f'frozen), no_grad in extract_feat. TRAINABLE inside this '
+                  f'detector: {train_p} of {total_p} param tensors '
+                  f'(bbox_head and anything above it).', flush=True)
+
+    def _trunk_modules_named(self):
+        """(name, module) pairs frozen by `freeze_trunk`: encoders, view transform, fuser, BEV backbone and neck."""
+        cand = [('pts_voxel_encoder', self.pts_voxel_encoder),
+                ('pts_middle_encoder', self.pts_middle_encoder),
+                ('img_backbone', self.img_backbone),
+                ('img_neck', self.img_neck),
+                ('view_transform', self.view_transform),
+                ('fusion_layer', self.fusion_layer),
+                ('pts_backbone', self.pts_backbone),
+                ('pts_neck', self.pts_neck)]
+        return [(n, m) for n, m in cand if m is not None]
+
+    def train(self, mode: bool = True):
+        """Set the training mode; with `freeze_trunk` the trunk modules stay in eval mode."""
+        super().train(mode)
+        if mode and getattr(self, 'freeze_trunk', False):
+            for _, m in self._trunk_modules_named():
+                m.eval()
+        return self
 
     def _forward(self,
                  batch_inputs: Tensor,
@@ -163,12 +240,31 @@ class BEVFusion(Base3DDetector):
             )
         return x
 
+    def _reliability(self, batch_inputs_dict, pts_feat):
+        """Reliability dict for the fuser (see reliability.py) from the LiDAR BEV feature pts_feat (B, C, X, Y),
+        the raw points if a range is configured, and the depth entropy kept by the view transform."""
+        cam_entropy = None
+        if self.view_transform is not None:
+            cam_entropy = getattr(self.view_transform, 'last_depth_entropy',
+                                  None)
+            # clear it so that the value is not used again by a later forward pass
+            self.view_transform.last_depth_entropy = None
+        points = (batch_inputs_dict.get('points')
+                  if self.reliability_pcr is not None else None)
+        return build_reliability(
+            pts_feat,
+            points=points,
+            point_cloud_range=self.reliability_pcr,
+            cam_entropy=cam_entropy,
+            occ_pool=getattr(self.fusion_layer, 'occ_pool', 5),
+            ref_count=self.reliability_ref_count)
+
     def extract_pts_feat(self, batch_inputs_dict) -> torch.Tensor:
         points = batch_inputs_dict['points']
+        batch_size = len(points)
         with torch.autocast('cuda', enabled=False):
             points = [point.float() for point in points]
             feats, coords, sizes = self.voxelize(points)
-            batch_size = coords[-1, 0] + 1
         x = self.pts_middle_encoder(feats, coords, batch_size)
         return x
 
@@ -243,6 +339,20 @@ class BEVFusion(Base3DDetector):
         batch_input_metas,
         **kwargs,
     ):
+        # with freeze_trunk the trunk runs under no_grad, so that no graph is built through it
+        if getattr(self, 'freeze_trunk', False):
+            with torch.no_grad():
+                return self._extract_feat_impl(batch_inputs_dict,
+                                               batch_input_metas, **kwargs)
+        return self._extract_feat_impl(batch_inputs_dict, batch_input_metas,
+                                       **kwargs)
+
+    def _extract_feat_impl(
+        self,
+        batch_inputs_dict,
+        batch_input_metas,
+        **kwargs,
+    ):
         imgs = batch_inputs_dict.get('imgs', None)
         points = batch_inputs_dict.get('points', None)
         features = []
@@ -263,23 +373,37 @@ class BEVFusion(Base3DDetector):
             camera2lidar = imgs.new_tensor(np.asarray(camera2lidar))
             img_aug_matrix = imgs.new_tensor(np.asarray(img_aug_matrix))
             lidar_aug_matrix = imgs.new_tensor(np.asarray(lidar_aug_matrix))
-            img_feature = self.extract_img_feat(imgs, deepcopy(points),
-                                                lidar2image, camera_intrinsics,
-                                                camera2lidar, img_aug_matrix,
-                                                lidar_aug_matrix,
-                                                batch_input_metas)
+            img_feature = self.extract_img_feat(
+                imgs,
+                deepcopy(points) if points is not None else None,
+                lidar2image,
+                camera_intrinsics,
+                camera2lidar,
+                img_aug_matrix,
+                lidar_aug_matrix,
+                batch_input_metas)
             features.append(img_feature)
-        pts_feature = self.extract_pts_feat(batch_inputs_dict)
-        features.append(pts_feature)
+        if self.pts_middle_encoder is not None and points is not None:
+            pts_feature = self.extract_pts_feat(batch_inputs_dict)
+            features.append(pts_feature)
 
         if self.fusion_layer is not None:
-            x = self.fusion_layer(features)
+            # features = [camera BEV, LiDAR BEV]; reliability maps are computed from the LiDAR one
+            if self.fusion_needs_reliability and len(features) == 2:
+                x = self.fusion_layer(
+                    features,
+                    reliability=self._reliability(batch_inputs_dict,
+                                                  features[-1]))
+            else:
+                x = self.fusion_layer(features)
         else:
             assert len(features) == 1, features
             x = features[0]
 
-        x = self.pts_backbone(x)
-        x = self.pts_neck(x)
+        if self.pts_backbone is not None:
+            x = self.pts_backbone(x)
+        if self.pts_neck is not None:
+            x = self.pts_neck(x)
 
         return x
 
@@ -294,5 +418,11 @@ class BEVFusion(Base3DDetector):
             bbox_loss = self.bbox_head.loss(feats, batch_data_samples)
 
         losses.update(bbox_loss)
+
+        # depth loss left by DepthSupLSSTransform during training; other view transforms have none
+        depth_loss = getattr(self.view_transform, 'last_depth_loss', None)
+        if depth_loss is not None:
+            losses['loss_depth'] = depth_loss
+            self.view_transform.last_depth_loss = None
 
         return losses
