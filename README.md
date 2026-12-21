@@ -78,7 +78,8 @@ data/
     └── v2xseq_map_labels_all.pkl
 ```
 
-The info files and lane labels of the test splits are in the model zoo under `eval_files/`.
+The info files and lane labels of the test splits are in the model zoo. `python tools/download.py eval_files`
+puts them in `checkpoints/eval_files/<dataset>/`, from where they go into `data/<dataset>/`.
 
 CooperScene is available from its [project page](https://cisl.ucr.edu/CooperScene). Its benchmark code is at
 [UCR-CISL/CooperScene](https://github.com/UCR-CISL/CooperScene).
@@ -87,14 +88,16 @@ CooperScene is available from its [project page](https://cisl.ucr.edu/CooperScen
 
 All checkpoints are on [Hugging Face](https://huggingface.co/cisl-hf/CooperTrace).
 
-| Dataset | Config | Checkpoint | minADE@5s ↓ | minFDE@5s ↓ | Coverage ↑ | EPA ↑ |
+| Dataset | Config | Checkpoint (`tools/download.py`) | minADE@5s ↓ | minFDE@5s ↓ | Coverage ↑ | EPA ↑ |
 |---|---|---|---|---|---|---|
-| OPV2V | [coopertrace_opv2v.py](projects/CooperTrace/configs/coopertrace_opv2v.py) | [coopertrace_opv2v.pth](https://huggingface.co/cisl-hf/CooperTrace/blob/main/coopertrace_opv2v/coopertrace_opv2v.pth) | 1.374 | 3.261 | 0.893 | 0.441 |
-| [CooperScene](https://cisl.ucr.edu/CooperScene) | [coopertrace_cooperscene.py](projects/CooperTrace/configs/coopertrace_cooperscene.py) | [coopertrace_cooperscene.pth](https://huggingface.co/cisl-hf/CooperTrace/blob/main/coopertrace_cooperscene/coopertrace_cooperscene.pth) | 0.924 | 1.807 | 0.723 | 0.490 |
-| V2X-Seq | [coopertrace_v2xseq.py](projects/CooperTrace/configs/coopertrace_v2xseq.py) | [coopertrace_v2xseq.pth](https://huggingface.co/cisl-hf/CooperTrace/blob/main/coopertrace_v2xseq/coopertrace_v2xseq.pth) | 1.019 | 1.873 | 0.803 | 0.480 |
+| OPV2V | [coopertrace_opv2v.py](projects/CooperTrace/configs/coopertrace_opv2v.py) | `opv2v` (179 MB) | 1.374 | 3.261 | 0.893 | 0.441 |
+| [CooperScene](https://cisl.ucr.edu/CooperScene) | [coopertrace_cooperscene.py](projects/CooperTrace/configs/coopertrace_cooperscene.py) | `cooperscene` (180 MB) | 0.924 | 1.807 | 0.723 | 0.490 |
+| V2X-Seq | [coopertrace_v2xseq.py](projects/CooperTrace/configs/coopertrace_v2xseq.py) | `v2xseq` (179 MB) | 1.019 | 1.873 | 0.803 | 0.480 |
 
 ```bash
-hf download cisl-hf/CooperTrace --include "config.json" "coopertrace_*/*" --local-dir checkpoints
+pip install -U huggingface_hub
+python tools/download.py opv2v        # or cooperscene, v2xseq, a folder of the model zoo, or all
+# -> checkpoints/coopertrace_opv2v/{coopertrace_opv2v.py, coopertrace_opv2v.pth}
 ```
 
 The model zoo also holds the intermediate models of each training stage (`training_chain/`), the
