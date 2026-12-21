@@ -7,8 +7,7 @@ University of California, Riverside
 
 ICLR 2027
 
-<!-- Links: fill in when available -->
-[Paper (coming soon)]() | [Project page (coming soon)]() | [Model zoo](https://huggingface.co/cisl-hf/CooperTrace) | [CooperScene dataset](https://cisl.ucr.edu/cooperscene)
+Paper (coming soon) | [Project page](https://cisl.ucr.edu/CooperTrace/) | [Model zoo](https://huggingface.co/cisl-hf/CooperTrace)
 
 ![Overview](docs/static/images/overview.png)
 
@@ -143,6 +142,11 @@ python tools/eval_motion_pipeline.py --cfg <stage-2 config> --ckpt <stage-1 chec
 | `projects/AssocTrack/assoctrack/motion_model.py` | Motion head: K = 6 trajectories over 5 s from the track query, the tracker-generated history, the fused BEV and lane tokens. |
 | `mmdet3d/datasets/opv2v_*.py`, `cooperscene_*.py` | Datasets at three levels: single vehicle, cooperative, and motion. V2X-Seq uses the OPV2V classes after conversion. |
 | `tools/eval_motion_pipeline.py` | Evaluation under the unified protocol. |
+
+## License
+
+The code is released under the [MIT License](LICENSE). The files taken from MMDetection3D keep their
+[Apache-2.0 License](MMDetection3D_LICENSE).
 
 ## Acknowledgement
 
