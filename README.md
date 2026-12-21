@@ -115,6 +115,9 @@ The script runs the model online over the test sequences and prints minADE / min
 5 s, coverage, EPA, MOTA and IDF1. It calls `tools/eval_motion_pipeline.py`, which also has the
 switches for sensor corruption, communication delay and bandwidth limits (`--help`).
 
+The numbers of two runs can differ in the last digit, because the sparse convolutions are not bit-reproducible on
+the GPU. Over our runs the differences stayed within 0.002 m in minFDE@5s and 0.001 in coverage and EPA.
+
 ## Training
 
 Training has four steps per dataset. Every step starts from the checkpoint of the previous one,
