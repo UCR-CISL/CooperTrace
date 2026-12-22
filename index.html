@@ -11,12 +11,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
-  /* White academic page: centred title block over faint forecast traces, the teaser video,
-     then plain left-aligned sections. One accent, the forecast blue of the paper's figures.
-     Light only, by choice. */
+  /* Slate page, a lighter dark than the videos, which sit in it as darker panels: centred title block over faint
+     forecast traces, the teaser video, then plain left-aligned sections. One accent, the forecast blue of the videos. */
   :root {
-    --bg: #ffffff; --ink: #10151f; --text: #2c3442; --muted: #5d6777; --line: #e4e7ed; --soft: #f5f7fa;
-    --accent: #1c64d1; --accent-soft: #edf4fe; --gain: #c77700; --frame: #0b0e14;
+    --bg: #1b212c; --ink: #f1f4f8; --text: #cfd6e1; --muted: #9aa6b8; --line: #2f3847; --soft: #232a37;
+    --accent: #62acff; --accent-soft: #24344c; --gain: #ffb340; --frame: #0b0e14;
     --head: "Inter Tight", "Inter", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
     --body: "Inter", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -54,7 +53,7 @@
   .venue { font-size: 16px; font-weight: 600; color: var(--ink); }
   .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
   .btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px; border-radius: 999px; font: 500 14px var(--body); background: var(--ink); color: var(--bg); border: 1px solid var(--ink); }
-  .btn:hover { text-decoration: none; background: #262d3a; }
+  .btn:hover { text-decoration: none; background: #cdd5e0; }
   .btn svg { height: 15px; width: auto; flex: none; }
   .btn.soon { background: var(--bg); color: var(--muted); border-color: var(--line); cursor: default; }
   .btn.soon:hover { background: var(--bg); }
@@ -71,7 +70,7 @@
   section .wrap > * { min-width: 0; }
   h2 { font: 600 26px/1.25 var(--head); letter-spacing: -0.015em; color: var(--ink); }
   .lead { max-width: none; }
-  .plate { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 14px; }
+  .plate { border: 1px solid var(--line); border-radius: 8px; background: #ffffff; padding: 14px; }
   .plate img { display: block; width: 100%; height: auto; }
   .figcap { font-size: 14px; line-height: 1.55; color: var(--muted); max-width: none; margin-top: 10px; }
   .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
@@ -133,7 +132,7 @@
 
 <header class="top" id="top">
   <svg class="traces" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <g fill="none" stroke-linecap="round" stroke="#1c64d1">
+    <g fill="none" stroke-linecap="round" stroke="#62acff">
       <path d="M-20 372 C 170 352, 290 300, 352 168" stroke-width="1.5" opacity="0.14"/>
       <path d="M-20 372 C 170 352, 290 300, 352 168" stroke-width="6" stroke-dasharray="0.1 27" opacity="0.18"/>
       <path d="M1226 96 C 1060 120, 950 186, 890 322" stroke-width="1.5" opacity="0.14"/>
