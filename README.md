@@ -7,7 +7,12 @@ University of California, Riverside
 
 ICLR 2027
 
-[arXiv]() | [Project page](https://cisl.ucr.edu/CooperTrace/) | [Model zoo](https://huggingface.co/cisl-hf/CooperTrace)
+[**arXiv**]() &nbsp;|&nbsp; [**Project Website**](https://cisl.ucr.edu/CooperTrace/) &nbsp;|&nbsp; [**Model Zoo**](https://huggingface.co/cisl-hf/CooperTrace) <picture><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FUCR-CISL%2FCooperTrace%2Fbadges%2Fdownloads.json" alt="downloads" align="absmiddle"></picture>
+
+![Demo](assets/teaser.gif)
+
+With the LiDAR reduced to 8 of its 64 beams, a single vehicle forecasts few of the vehicles around it. The camera (orange)
+and V2X cooperation (green) each add more. With the original LiDAR, CooperTrace forecasts across 16 scenes of the OPV2V test set.
 
 ![Overview](docs/static/images/overview.png)
 
