@@ -7,7 +7,7 @@ University of California, Riverside
 
 ICLR 2027
 
-[**arXiv**]() &nbsp;|&nbsp; [**Project Website**](https://cisl.ucr.edu/CooperTrace/) &nbsp;|&nbsp; [**Model Zoo**](https://huggingface.co/cisl-hf/CooperTrace) <picture><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FUCR-CISL%2FCooperTrace%2Fbadges%2Fdownloads.json" alt="downloads" align="absmiddle"></picture>
+[**arXiv**](https://arxiv.org/abs/2612.37560) &nbsp;|&nbsp; [**Project Website**](https://cisl.ucr.edu/CooperTrace/) &nbsp;|&nbsp; [**Model Zoo**](https://huggingface.co/cisl-hf/CooperTrace) <picture><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FUCR-CISL%2FCooperTrace%2Fbadges%2Fdownloads.json" alt="downloads" align="absmiddle"></picture>
 
 ![Demo](assets/teaser.gif)
 
@@ -175,6 +175,8 @@ This code builds on [MMDetection3D](https://github.com/open-mmlab/mmdetection3d)
   title     = {CooperTrace: Cooperative Multi-Modal End-to-End Motion Prediction via V2X Communication},
   author    = {Wu, Bo and Wong, Dylan and Li, Jerry and Li, Jiachen and Qiu, Hang},
   booktitle = {International Conference on Learning Representations (ICLR)},
-  year      = {2027}
+  year      = {2027},
+  eprint    = {2612.37560},
+  archivePrefix = {arXiv}
 }
 ```
